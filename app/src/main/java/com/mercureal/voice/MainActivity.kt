@@ -82,13 +82,16 @@ class MainActivity : Activity() {
     /** Widget taps: the mic widget opens the app and starts listening. */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        // MainActivity is exported (launcher), so any app can start it with these extras;
+        // a widget PendingIntent is indistinguishable from another app's explicit intent.
+        // Confirm with the user before listening or running a routine from an intent extra.
         if (i.getBooleanExtra(EXTRA_LISTEN, false)) {
             i.removeExtra(EXTRA_LISTEN)
-            if (Store.isOnboarded(this)) startListeningFlow()
+            if (Store.isOnboarded(this)) confirmIntentAction("Start listening?") { startListeningFlow() }
         }
         i.getStringExtra(EXTRA_ROUTINE)?.let { name ->
             i.removeExtra(EXTRA_ROUTINE)
-            if (Store.isOnboarded(this)) runCommand(name)
+            if (Store.isOnboarded(this)) confirmIntentAction("Run routine?\n\n$name") { runCommand(name) }
         }
     }
 
@@ -522,6 +525,14 @@ class MainActivity : Activity() {
         return label("$name: ${if (ok) "on" else "off"}", 14f, if (ok) emerald else muted).apply {
             setPadding(0, dp(4), 0, dp(4))
         }
+    }
+
+    private fun confirmIntentAction(message: String, action: () -> Unit) {
+        android.app.AlertDialog.Builder(this)
+            .setMessage(message)
+            .setPositiveButton("Yes") { _, _ -> action() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun runCommand(text: String) {
