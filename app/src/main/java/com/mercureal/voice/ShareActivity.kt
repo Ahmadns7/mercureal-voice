@@ -19,11 +19,23 @@ class ShareActivity : Activity() {
             finish()
             return
         }
-        Assistant.respond(this, text) { reply ->
-            Store.addChat(applicationContext, "u", text)
-            Store.addChat(applicationContext, "a", reply.text)
-            Toast.makeText(applicationContext, reply.text, Toast.LENGTH_LONG).show()
-            finish()
-        }
+        // ShareActivity is exported (share sheet), so any app can also send it an explicit
+        // ACTION_SEND intent. Never run shared text without the user seeing and approving
+        // it first: otherwise another app could issue commands (and a second "yes" intent
+        // would confirm a pending call/text) with no user interaction at all.
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Run this command?")
+            .setMessage(text)
+            .setPositiveButton("Run") { _, _ ->
+                Assistant.respond(this, text) { reply ->
+                    Store.addChat(applicationContext, "u", text)
+                    Store.addChat(applicationContext, "a", reply.text)
+                    Toast.makeText(applicationContext, reply.text, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+            }
+            .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 }
